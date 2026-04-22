@@ -1,0 +1,131 @@
+
+<!-- saved from url=(0193)https://19232584-s-editor.codehs.io/__codehs__/sw_show_url_bar.html?canvasHeight=480&canvasWidth=400&abacusUID=78633&parentOrigin=https%3A%2F%2Fcodehs.com&iframeID=browser-runner-78633&devtools -->
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+        <link rel="stylesheet" href="./font-awesome.min.css">
+        <link rel="stylesheet" href="./style.css">
+
+        <script src="./out.js.download" type="module"></script>
+
+        <script type="module">
+            import {postToParent, onMessage} from 'https://static1.codehs.com/gulp/2ec953944b41fb0e7f0925ca7743413194ecc963/abacus/evaluation/messaging.js';
+            import {state, initializeState, update, createNavigationBar, setForwardAndBackButtonAttributes, replaceContentIFrame, setContentIFrameSrcFromState} from 'https://static1.codehs.com/gulp/2ec953944b41fb0e7f0925ca7743413194ecc963/abacus/evaluation/htmlUrlBar/main.js';
+            import {addCSPDirective, setupServiceWorkerIframe, setFiles} from 'https://static1.codehs.com/gulp/2ec953944b41fb0e7f0925ca7743413194ecc963/abacus/evaluation/html-service-worker.js';
+            onMessage('eval', async ({data}) => {
+                const code = data.code;
+                const baseUrl = data.baseUrl;
+                const externalUrl = data.externalUrl;
+                const canSave = data.canSave;
+                const serviceWorkerSettings = data.serviceWorkerSettings;
+                const mainFile = code.filter(file => {
+                    return file.main;
+                })[0];
+                let backStack = [];
+                let forwardStack = [];
+
+                addCSPDirective(data.frameSrcCSPDirective);
+
+                await setupServiceWorkerIframe();
+                await setFiles(code, serviceWorkerSettings);
+
+                createNavigationBar();
+                if (!externalUrl) {
+                    document.getElementById('open-button').remove();
+                }
+
+                const contentIFrame = replaceContentIFrame(baseUrl, mainFile.name);
+                const initialState = update(
+                    {},
+                    initializeState({
+                        baseUrl,
+                        externalUrl,
+                        path: mainFile.name,
+                        backStack,
+                        forwardStack,
+                        contentIFrame,
+                        canSave,
+                    })
+                );
+                setForwardAndBackButtonAttributes(initialState);
+                setContentIFrameSrcFromState(initialState);
+                postToParent({type: 'program_started'});
+            }, {once: true});
+
+            // On save, don't update the iframe, but update the IndexedDB
+            onMessage('save_pressed' , ({data}) => {
+                const code = data.code;
+                const baseUrl = data.baseUrl;
+                const canSave = data.canSave;
+                const serviceWorkerSettings = data.serviceWorkerSettings;
+
+                setFiles(code, serviceWorkerSettings);
+            });
+
+            onMessage('stop', () => {
+                onMessage('eval', async ({data}) => {
+                    await setFiles(data.code, data.serviceWorkerSettings);
+                    update(state, {}, [
+                        ({baseUrl, path}) => {
+                            try {
+                                // self assign to reload the iframe
+                                replaceContentIFrame(baseUrl, path);
+                            } catch (e) {
+                                if (e.name === 'SecurityError') {
+                                    alert('Unable to refresh cross-origin IFrame');
+                                } else {
+                                    throw e;
+                                }
+                            }
+                        },
+                    ]);
+                }, {once: true});
+                postToParent({type: 'load'});
+            });
+
+            onMessage('clear_content', () => {
+                var inner = document.getElementById('content-destination');
+                if (inner) {
+                    inner.remove();
+                }
+            });
+
+            onMessage('program_completed', () => {
+                postToParent({type: 'program_completed'});
+            });
+        </script>
+        <style>
+            iframe {
+                width: 100%;
+                height: 100%;
+                border: none;
+                display: inline-block;
+                flex: 1 1;
+            }
+            a {
+                display: inline-block;
+                text-decoration: none;
+                font-family: sans-serif;
+                color: grey;
+                margin: 4px;
+                font-size: 14px;
+            }
+            a:hover {
+                text-decoration: underline;
+            }
+            body {
+                margin: 0;
+            }
+        </style>
+    <meta http-equiv="Content-Security-Policy" content="frame-src &#39;self&#39; https://codehs.com https://*.codehs.me https://*.codehs.io https://*.codehs.app https://*.codehs.xyz https://*.gov https://*.org https://*.com https://*.edu;"><style data-emotion="css"></style></head>
+    <body>
+        <div id="navigation"><div id="url-bar-container"><button id="back-button" disabled="true"><i class="fa fa-arrow-left"></i></button><button id="forward-button" disabled="true"><i class="fa fa-arrow-right"></i></button><button id="refresh-button"><i class="fa fa-repeat"></i></button><input id="url-input"><button id="search-button"><i class="fa fa-search"></i></button><button id="open-button"><i class="fa fa-external-link"></i></button></div></div>
+        <div id="website"><iframe id="content-destination" allow="autoplay; fullscreen; camera; microphone;" src="./index.html"></iframe></div>
+        <div style="display: inline-block;" id="devtools">
+            <div id="devtools-nav">
+                <span><span class="fa fa-terminal console-icon"></span> Console</span>
+                <span style="float:right" id="console-collapse-icon" class="fa fa-angle-up"></span>
+            </div>
+            <div id="console" style="display:none"><div class="css-dnj0yz"><div data-method="log" class="css-17oihi6"><div class="css-m6sx0v"><span style="display: inline-flex; align-items: center;">​<div class="css-appr1t"></div></span></div><span></span><div class="css-1dqtzrx"><div data-type="string" class="css-e393sm"><span>The browser console is a great way to debug JavaScript in web programs. To add your own logs, create an HTML script tag with a call to console.log! Check out this example: <a href="https://codehs.com/sandbox/team/browser-console" class="linkified" target="_blank">https://codehs.com/sandbox/team/browser-console</a> </span></div></div></div></div></div>
+        </div>
+    
+
+<iframe id="service-worker-iframe" src="./editor_service_worker_iframe.html" style="display: none;"></iframe></body></html>

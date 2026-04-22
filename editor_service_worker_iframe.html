@@ -1,0 +1,64 @@
+
+<!-- saved from url=(0096)https://19232584-s-editor.codehs.io/__codehs__/service_workers/editor_service_worker_iframe.html -->
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><script type="module">
+    // Send message with files to service worker
+    function sendToServiceWorker(worker, files, settings) {
+        return new Promise((resolve, reject) => {
+            const messageId = Math.random().toString(36).slice(2);
+
+            function handleResponse(event) {
+                // Validate origin and message
+                if (!event.data || event.data.replyTo !== messageId) return;
+
+                navigator.serviceWorker.removeEventListener("message", handleResponse);
+                resolve(event);
+            }
+
+            // Listen for reply
+            navigator.serviceWorker.addEventListener("message", handleResponse);
+
+            // Send message with unique ID
+            worker.postMessage({
+                id: messageId,
+                type: 'SET_FILES',
+                files: files,
+                settings: settings
+            });
+
+            // Optional timeout for safety
+            setTimeout(() => {
+                navigator.serviceWorker.removeEventListener("message", handleResponse);
+                reject(new Error("No response received"));
+            }, 5000);
+        });
+    }
+
+    window.addEventListener("message", (event) => {
+        if (!event.data || !event.data.id || event.data.type !== 'setFiles') return;
+        const originalSource = event.source;
+        const originalOrigin = event.origin;
+        const originalMessageId = event.data.id;
+
+        navigator.serviceWorker.register('./editor_service_worker.js', {
+            scope: '/',
+            updateViaCache: 'none'
+        }).then(async (reg) => {
+            navigator.serviceWorker.ready.then(reg => {
+                const worker = reg.active || reg.waiting || reg.installing;
+
+                sendToServiceWorker(worker, event.data.files, event.data.settings).then(event => {
+                    originalSource.postMessage(
+                        { replyTo: originalMessageId, response: true },
+                        originalOrigin // send back to same origin
+                    );
+                }).catch(error => {
+                    originalSource.postMessage(
+                        { replyTo: originalMessageId, response: false },
+                        originalOrigin // send back to same origin
+                    );
+                });
+            });
+        });
+    });
+</script>
+</head><body></body></html>
